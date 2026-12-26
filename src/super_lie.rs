@@ -48,9 +48,12 @@ impl SuperLieAlgebra {
         }
     }
 
-    /// Compute supercommutator of generators i and j.
+    /// [g_i, g_j]; the value is NaN for an index that does not exist.
     pub fn bracket(&self, i: usize, j: usize) -> GradedElement {
-        supercommutator(&self.generators[i], &self.generators[j])
+        match (self.generators.get(i), self.generators.get(j)) {
+            (Some(a), Some(b)) => supercommutator(a, b),
+            _ => GradedElement::even(f64::NAN, "?"),
+        }
     }
 
     /// Verify super Jacobi for all triples of generators.

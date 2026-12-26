@@ -27,66 +27,70 @@ impl SuperAlgebra {
         self.mult_table.insert((i, j), (value, label.to_string()));
     }
 
-    /// Multiply two basis elements.
+    /// Product of basis elements i and j, if it has been set.
     pub fn multiply(&self, i: usize, j: usize) -> Option<(f64, Parity)> {
-        let a = &self.basis[i];
-        let b = &self.basis[j];
-        let result_parity = a.parity.combine(b.parity);
+        let result_parity = self.basis.get(i)?.parity.combine(self.basis.get(j)?.parity);
         self.mult_table
             .get(&(i, j))
             .map(|(v, _)| (*v, result_parity))
     }
 
-    /// Check if the algebra is supercommutative: ab = (-1)^|a||b| ba.
+    /// Check ab = (-1)^(|a||b|) ba for every pair. A product that has not been
+    /// set is zero. False if a product names no basis element.
     pub fn is_supercommutative(&self) -> bool {
         let n = self.basis.len();
-        for i in 0..n {
-            for j in 0..n {
-                if let (Some(ab), Some(ba)) = (self.multiply(i, j), self.multiply(j, i)) {
-                    let sign = if !(self.basis[i].parity.grade() * self.basis[j].parity.grade())
-                        .is_multiple_of(2)
-                    {
-                        -1.0
-                    } else {
-                        1.0
-                    };
-                    if (ab.0 - sign * ba.0).abs() > 1e-10 {
-                        return false;
+        (0..n).all(|i| {
+            (0..n).all(|j| {
+                let odd =
+                    self.basis[i].parity == Parity::Odd && self.basis[j].parity == Parity::Odd;
+                let sign = if odd { -1.0 } else { 1.0 };
+                match (self.product(i, j), self.product(j, i)) {
+                    (Some((ab, k)), Some((ba, l))) => {
+                        (ab - sign * ba).abs() <= 1e-10 && (ab == 0.0 || k == l)
                     }
+                    _ => false,
                 }
-            }
-        }
-        true
+            })
+        })
     }
 
-    /// Check associativity: (ab)c = a(bc).
-    pub fn is_associative(&self) -> bool {
-        let n = self.basis.len();
-        for i in 0..n {
-            for j in 0..n {
-                for k in 0..n {
-                    let left = self.multiply(i, j).map(|(v, _)| v);
-                    let right = self.multiply(j, k).map(|(v, _)| v);
-                    if let (Some(_ab), Some(_bc)) = (left, right) {
-                        // Simplified check for scalar algebras
-                        let labc = self
-                            .mult_table
-                            .get(&(i, j))
-                            .and_then(|_| self.mult_table.get(&(i, k)));
-                        let rabc = self
-                            .mult_table
-                            .get(&(j, k))
-                            .and_then(|_| self.mult_table.get(&(i, k)));
-                        if let (Some(l), Some(r)) = (labc, rabc) {
-                            if (l.0 - r.0).abs() > 1e-10 {
-                                return false;
-                            }
-                        }
-                    }
-                }
+    /// e_i e_j as (coefficient, basis index of the result). The label of a
+    /// product names that basis element; a leading minus sign is ignored.
+    fn product(&self, i: usize, j: usize) -> Option<(f64, usize)> {
+        match self.mult_table.get(&(i, j)) {
+            None => Some((0.0, 0)),
+            Some((v, _)) if *v == 0.0 => Some((0.0, 0)),
+            Some((v, label)) => {
+                let name = label.trim_start_matches('-');
+                let k = self.basis.iter().position(|b| b.label == name)?;
+                Some((*v, k))
             }
         }
-        true
+    }
+
+    /// Check (ab)c = a(bc) on every triple of basis elements. A product that
+    /// has not been set is zero. False if it cannot be checked: a product
+    /// names no basis element, or the basis has more than 200 elements.
+    pub fn is_associative(&self) -> bool {
+        let n = self.basis.len();
+        if n > 200 {
+            return false;
+        }
+        let pairs = || (0..n).flat_map(move |i| (0..n).map(move |j| (i, j)));
+        pairs().all(|(i, j)| {
+            (0..n).all(|k| {
+                let left = self
+                    .product(i, j)
+                    .and_then(|(v, m)| self.product(m, k).map(|(w, r)| (v * w, r)));
+                let right = self
+                    .product(j, k)
+                    .and_then(|(v, m)| self.product(i, m).map(|(w, r)| (v * w, r)));
+                match (left, right) {
+                    (Some((a, r)), Some((b, s))) => (a - b).abs() <= 1e-10 && (a == 0.0 || r == s),
+                    _ => false,
+                }
+            })
+        })
     }
 }
 

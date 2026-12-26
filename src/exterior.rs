@@ -12,6 +12,8 @@ pub struct ExteriorAlgebra {
 
 impl ExteriorAlgebra {
     pub fn new(n: usize, labels: Vec<String>) -> Self {
+        // masks are 64 bits wide
+        let n = n.min(64);
         let labels = if labels.len() == n {
             labels
         } else {
@@ -25,7 +27,10 @@ impl ExteriorAlgebra {
 
     /// Dimension of the exterior algebra: 2^n.
     pub fn dimension(&self) -> usize {
-        1 << self.n_generators
+        u32::try_from(self.n_generators)
+            .ok()
+            .and_then(|n| 1usize.checked_shl(n))
+            .unwrap_or(usize::MAX)
     }
 
     /// Dimension of the k-forms subspace: C(n, k).
@@ -35,7 +40,9 @@ impl ExteriorAlgebra {
         } else {
             let mut binom: usize = 1;
             for i in 0..k.min(self.n_generators - k) {
-                binom = binom * (self.n_generators - i) / (i + 1);
+                binom = binom
+                    .checked_mul(self.n_generators - i)
+                    .map_or(usize::MAX, |v| v / (i + 1));
             }
             binom
         }
@@ -58,7 +65,7 @@ impl ExteriorAlgebra {
         let mut sign: i64 = 1;
         let mut a_bits: Vec<u64> = vec![];
         let mut b_bits: Vec<u64> = vec![];
-        for i in 0..self.n_generators {
+        for i in 0..self.n_generators.min(64) {
             if a_mask & (1 << i) != 0 {
                 a_bits.push(i as u64);
             }

@@ -17,12 +17,12 @@ impl Supermanifold {
         let bosonic_coords = if bosonic.len() == p {
             bosonic
         } else {
-            (0..p).map(|i| format!("x{}", i)).collect()
+            (0..p.min(4096)).map(|i| format!("x{}", i)).collect()
         };
         let fermionic_coords = if fermionic.len() == q {
             fermionic
         } else {
-            (0..q).map(|i| format!("θ{}", i)).collect()
+            (0..q.min(4096)).map(|i| format!("θ{}", i)).collect()
         };
         Supermanifold {
             p,
@@ -41,14 +41,17 @@ impl Supermanifold {
         }
     }
 
-    /// Total dimension of the function space: 2^q components for each point in ℝᵖ.
+    /// Number of θ-monomials, 2^q (saturating).
     pub fn function_dimension(&self) -> usize {
-        self.q.pow(2) // Actually 2^q
+        self.ring_rank()
     }
 
     /// Number of independent "functions" in the coordinate ring expansion.
     pub fn ring_rank(&self) -> usize {
-        1 << self.q
+        u32::try_from(self.q)
+            .ok()
+            .and_then(|q| 1usize.checked_shl(q))
+            .unwrap_or(usize::MAX)
     }
 }
 

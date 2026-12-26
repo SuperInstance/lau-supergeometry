@@ -16,6 +16,8 @@ pub struct BerezinIntegrator {
 
 impl BerezinIntegrator {
     pub fn new(n: usize, labels: Vec<String>) -> Self {
+        // masks are 64 bits wide
+        let n = n.min(64);
         let labels = if labels.len() == n {
             labels
         } else {
@@ -38,7 +40,10 @@ impl BerezinIntegrator {
     /// The function is represented as coefficients indexed by θ-monomial bitmask.
     /// ∫ f(θ₁,...,θₙ) dθₙ...dθ₁ = coefficient of θ₁θ₂...θₙ.
     pub fn integrate(&self, coefficients: &std::collections::HashMap<u64, f64>) -> f64 {
-        let top_mask = (1u64 << self.n_variables) - 1;
+        let top_mask = match self.n_variables {
+            n @ 0..=63 => (1u64 << n) - 1,
+            _ => u64::MAX,
+        };
         coefficients.get(&top_mask).copied().unwrap_or(0.0)
     }
 
@@ -50,6 +55,9 @@ impl BerezinIntegrator {
         coefficients: &std::collections::HashMap<u64, f64>,
         var_index: usize,
     ) -> std::collections::HashMap<u64, f64> {
+        if var_index >= 64 {
+            return Default::default();
+        }
         let bit = 1u64 << var_index;
         let mut result = std::collections::HashMap::new();
         for (&mask, &val) in coefficients {
@@ -78,7 +86,7 @@ impl BerezinIntegrator {
     pub fn integrate_iterated(&self, coefficients: &std::collections::HashMap<u64, f64>) -> f64 {
         let mut coeffs = coefficients.clone();
         // Integrate θ₀, then θ₁, ..., then θ_{n-1}
-        for i in 0..self.n_variables {
+        for i in 0..self.n_variables.min(64) {
             coeffs = self.integrate_over(&coeffs, i);
         }
         // Final result should be a single number (mask = 0)

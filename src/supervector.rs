@@ -53,20 +53,24 @@ impl SuperMatrix {
     ) -> Self {
         let n = p + q;
         let mut data = vec![vec![0.0; n]; n];
+        // an entry missing from a block becomes NaN, not a panic
+        let at = |m: &[Vec<f64>], i: usize, j: usize| {
+            m.get(i).and_then(|r| r.get(j)).copied().unwrap_or(f64::NAN)
+        };
         for i in 0..p {
             for j in 0..p {
-                data[i][j] = a[i][j];
+                data[i][j] = at(a, i, j);
             }
             for j in 0..q {
-                data[i][p + j] = b[i][j];
+                data[i][p + j] = at(b, i, j);
             }
         }
         for i in 0..q {
             for j in 0..p {
-                data[p + i][j] = c[i][j];
+                data[p + i][j] = at(c, i, j);
             }
             for j in 0..q {
-                data[p + i][p + j] = d[i][j];
+                data[p + i][p + j] = at(d, i, j);
             }
         }
         SuperMatrix { p, q, data }
@@ -94,6 +98,9 @@ impl SuperMatrix {
 
     /// Supertrace: str(M) = tr(A) - tr(D).
     pub fn supertrace(&self) -> f64 {
+        if !self.well_formed() {
+            return f64::NAN;
+        }
         let tr_a: f64 = (0..self.p).map(|i| self.data[i][i]).sum();
         let tr_d: f64 = (0..self.q).map(|i| self.data[self.p + i][self.p + i]).sum();
         tr_a - tr_d
@@ -101,63 +108,63 @@ impl SuperMatrix {
 
     /// Ordinary trace.
     pub fn trace(&self) -> f64 {
+        if !self.well_formed() {
+            return f64::NAN;
+        }
         let n = self.p + self.q;
         (0..n).map(|i| self.data[i][i]).sum()
     }
 
-    /// Superdeterminant (Berezinian):
-    /// Ber(M) = det(A - B·D⁻¹·C) / det(D)   when D is invertible
-    ///       or = det(A) · det(D - C·A⁻¹·B)⁻¹ when A is invertible
+    /// The Berezinian det(A) / det(D - C·A⁻¹·B), computed with real entries.
+    ///
+    /// The odd blocks B and C of a true supermatrix hold anticommuting
+    /// numbers. With real entries the two textbook formulas agree only in
+    /// special cases (B or C zero, for example); otherwise this returns
+    /// `None`, as it does when A or D is singular.
     pub fn berezinian(&self) -> Option<f64> {
-        let a = self.block_a();
-        let b = self.block_b();
-        let c = self.block_c();
-        let d = self.block_d();
-
-        // Try det(A) · det(D - C·A⁻¹·B)⁻¹ when A is invertible
-        if self.p > 0 {
-            if let Some(a_inv) = a.clone().try_inverse() {
-                let ca_inv_b = &c * &a_inv * &b;
-                let d_prime = &d - &ca_inv_b;
-                if self.q > 0 {
-                    let det_a = a.determinant();
-                    let det_dp = d_prime.determinant();
-                    if det_dp.abs() < 1e-15 {
-                        return None;
-                    }
-                    return Some(det_a / det_dp);
-                } else {
-                    // q = 0: Berezinian = det(A)
-                    return Some(a.determinant());
-                }
-            }
+        if !self.well_formed() || self.data.iter().flatten().any(|v| !v.is_finite()) {
+            return None;
         }
-
-        // Try D invertible approach
-        if self.q > 0 {
-            if let Some(d_inv) = d.clone().try_inverse() {
-                let bd_inv_c = &b * &d_inv * &c;
-                let a_prime = &a - &bd_inv_c;
-                let det_a_prime = if self.p > 0 {
-                    a_prime.determinant()
-                } else {
-                    1.0
-                };
-                let det_d = d.determinant();
-                if det_d.abs() < 1e-15 {
-                    return None;
-                }
-                return Some(det_a_prime / det_d);
+        let (a, b, c, d) = (
+            self.block_a(),
+            self.block_b(),
+            self.block_c(),
+            self.block_d(),
+        );
+        let det = |m: DMatrix<f64>| if m.is_empty() { 1.0 } else { m.determinant() };
+        let inverse = |m: &DMatrix<f64>| {
+            if m.is_empty() {
+                Some(m.clone())
+            } else {
+                m.clone().try_inverse()
             }
+        };
+        let (det_a, det_d) = (det(a.clone()), det(d.clone()));
+        if det_d == 0.0 {
+            return None;
         }
+        if b.iter().all(|&v| v == 0.0) || c.iter().all(|&v| v == 0.0) {
+            return Some(det_a / det_d).filter(|v| v.is_finite());
+        }
+        let first = det_a / det(&d - &c * inverse(&a)? * &b);
+        let second = det(&a - &b * inverse(&d)? * &c) / det_d;
+        let agree = (first - second).abs() <= 1e-9 * (1.0 + first.abs());
+        (first.is_finite() && agree).then_some(first)
+    }
 
-        None
+    fn well_formed(&self) -> bool {
+        let n = self.p.checked_add(self.q);
+        n == Some(self.data.len()) && self.data.iter().all(|r| Some(r.len()) == n)
     }
 
     /// Multiply two supermatrices.
     pub fn mul(&self, other: &SuperMatrix) -> SuperMatrix {
         let n = self.p + self.q;
         let mut result = SuperMatrix::new(self.p, self.q);
+        if (self.p, self.q) != (other.p, other.q) || !self.well_formed() || !other.well_formed() {
+            result.data.iter_mut().for_each(|r| r.fill(f64::NAN));
+            return result;
+        }
         for i in 0..n {
             for j in 0..n {
                 let mut sum = 0.0;
@@ -175,6 +182,9 @@ impl SuperMatrix {
 /// where [A,B] = AB - (-1)^|row||col| BA (graded commutator).
 /// For diagonal matrices, this simplifies nicely.
 pub fn supertrace_supercommutator_vanishes(a: &SuperMatrix, b: &SuperMatrix) -> bool {
+    if (a.p, a.q) != (b.p, b.q) {
+        return false;
+    }
     let ab = a.mul(b);
     let ba = b.mul(a);
     let n = a.p + a.q;

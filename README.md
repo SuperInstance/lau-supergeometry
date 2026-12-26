@@ -1,4 +1,6 @@
-# lau-supergeometry
+# lau-supergeometry: simple real-number models of supergeometry
+
+Parity and signs are tracked, but the numbers are ordinary reals: "odd" values do not anticommute as numbers (an odd element can have a non-zero square), the exterior derivative is the ordinary one on square-free polynomial coefficients, and the Berezinian is returned only where the real-number formulas agree. It is not a super de Rham or Grassmann-number library.
 
 **Supergeometry in pure Rust** — Z₂-graded algebras, supercommutators, Berezin integration, supermanifolds, supervector spaces with supertrace/superdeterminant (Berezinian), and an application to agent state spaces with fermionic/bosonic degrees of freedom.
 
@@ -28,7 +30,7 @@ All built on `nalgebra` for linear algebra and `serde` for serialization.
 
 In supergeometry, every object carries a **Z₂ grading** (even or odd). The fundamental sign rule is:
 
-```
+```text
 ab = (-1)^|a||b| ba
 ```
 
@@ -46,7 +48,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-lau-supergeometry = "0.1.0"
+lau-supergeometry = "0.2"
 ```
 
 Requires Rust 2021 edition. Dependencies: `nalgebra`, `serde`, `num-traits`.
@@ -90,7 +92,7 @@ assert_eq!(m.berezinian(), Some(6.0 / 4.0));     // det(A)/det(D) = 1.5
 // Agent state with fermionic exclusion
 let mut sys = MultiAgentSystem::new();
 let mut a1 = AgentState::new("agent-1");
-a1.add_bosonic("position", 3.14);
+a1.add_bosonic("position", 3.25);
 a1.add_fermionic("leader", true);
 let mut a2 = AgentState::new("agent-2");
 a2.add_fermionic("leader", true);  // conflict!
@@ -173,7 +175,7 @@ assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 | `SuperForm::new(p, q)` | Create form on (p\|q) manifold |
 | `add_component(coeff_mask, diff_mask, value)` | Add a term |
 | `exterior_derivative()` | Compute dω |
-| `wedge(other)` | Wedge product of superforms |
+| `wedge(other)` | Wedge product; `None` if a coordinate would be squared |
 | `volume_form(p, q)` | Standard volume form `dx₁∧...∧dx_p∧dθ₁∧...∧dθ_q` |
 
 ### `berezin` — Berezin Integration
@@ -193,7 +195,7 @@ assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 | `SuperMatrix::new(p, q)` | Block matrix `[A B; C D]` on a (p\|q) space |
 | `SuperMatrix::from_block_matrix(...)` | Construct from A, B, C, D blocks |
 | `supertrace()` | `str(M) = tr(A) - tr(D)` |
-| `berezinian()` | `Ber(M) = det(A) / det(D - CA⁻¹B)` |
+| `berezinian()` | `det(A) / det(D - CA⁻¹B)`; `None` if singular, or if real odd blocks make it disagree with `det(A - BD⁻¹C) / det(D)` |
 | `block_a/b/c/d()` | Extract individual blocks |
 
 ### `agent_state` — Multi-Agent Systems
@@ -234,7 +236,7 @@ The crate is structured in layers:
 Every element has parity |a| ∈ {0, 1}. The sign rule (-1)^|a||b| governs all exchanges.
 
 ### Supercommutator
-```
+```text
 [a, b] = ab - (-1)^|a||b| ba
 ```
 - Two even elements: ordinary commutator
@@ -243,14 +245,14 @@ Every element has parity |a| ∈ {0, 1}. The sign rule (-1)^|a||b| governs all e
 
 ### Berezin Integral
 For Grassmann variable θ with f = a + bθ:
-```
+```text
 ∫ f dθ = b      (∫ θ dθ = 1, ∫ 1 dθ = 0)
 ```
 This is formally "differentiation" — the Berezin integral coincides with the Grassmann derivative.
 
 ### Supertrace and Berezinian
 For a block matrix M = `[A B; C D]`:
-```
+```text
 str(M) = tr(A) - tr(D)
 Ber(M) = det(A) · det(D - CA⁻¹B)⁻¹
 ```
@@ -258,7 +260,7 @@ The Berezinian is the correct notion of determinant for supermatrices — it red
 
 ### Supermanifolds
 A supermanifold of dimension (p|q) has coordinate ring C^∞(ℝ^p) ⊗ Λ(θ₁,...,θ_q). Functions expand as:
-```
+```text
 f(x, θ) = f₀(x) + f₁(x)θ₁ + ... + f_{2^q-1}(x)θ₁θ₂...θ_q
 ```
 

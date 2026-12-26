@@ -28,25 +28,31 @@ impl SymmetricAlgebra {
         }
     }
 
-    /// The symmetric product of generators i and j.
-    /// For bosonic (even) generators: commutative, xy = yx.
-    /// For fermionic (odd) generators: anticommutative (super symmetric), θη = -ηθ.
+    /// Sign of the product of generators i and j when written in index order:
+    /// 0 for an odd generator squared, -1 for two odd generators out of order.
+    /// NaN for an index that does not exist.
     pub fn sym_product(&self, i: usize, j: usize) -> (f64, Parity) {
-        let pi = self.generator_parities[i];
-        let pj = self.generator_parities[j];
-        let result_parity = pi.combine(pj);
-        // If both odd, the super-symmetric product is antisymmetric: θ⊗θ = 0
-        if i == j && pi == Parity::Odd {
-            (0.0, result_parity)
+        let (Some(&pi), Some(&pj)) = (
+            self.generator_parities.get(i),
+            self.generator_parities.get(j),
+        ) else {
+            return (f64::NAN, Parity::Even);
+        };
+        let both_odd = pi == Parity::Odd && pj == Parity::Odd;
+        let value = if both_odd && i == j {
+            0.0
+        } else if both_odd && i > j {
+            -1.0
         } else {
-            (1.0, result_parity)
-        }
+            1.0
+        };
+        (value, pi.combine(pj))
     }
 
     /// Check supercommutativity: ab = (-1)^|a||b| ba.
     pub fn is_supercommutative(&self) -> bool {
-        for i in 0..self.n_generators {
-            for j in 0..self.n_generators {
+        for i in 0..self.generator_parities.len() {
+            for j in 0..self.generator_parities.len() {
                 let (v_ij, _) = self.sym_product(i, j);
                 let (v_ji, _) = self.sym_product(j, i);
                 let sign = if !(self.generator_parities[i].grade()
