@@ -5,11 +5,7 @@ use crate::supercommutator::supercommutator;
 
 /// Super Jacobi identity check:
 /// (-1)^|a||c| [a,[b,c]] + (-1)^|b||a| [b,[c,a]] + (-1)^|c||b| [c,[a,b]] = 0
-pub fn super_jacobi_check(
-    a: &GradedElement,
-    b: &GradedElement,
-    c: &GradedElement,
-) -> bool {
+pub fn super_jacobi_check(a: &GradedElement, b: &GradedElement, c: &GradedElement) -> bool {
     let bc = supercommutator(b, c);
     let a_bc = supercommutator(a, &bc);
     let ca = supercommutator(c, a);
@@ -17,9 +13,21 @@ pub fn super_jacobi_check(
     let ab = supercommutator(a, b);
     let c_ab = supercommutator(c, &ab);
 
-    let sign1 = if !(a.parity.grade() * c.parity.grade()).is_multiple_of(2) { -1.0 } else { 1.0 };
-    let sign2 = if !(b.parity.grade() * a.parity.grade()).is_multiple_of(2) { -1.0 } else { 1.0 };
-    let sign3 = if !(c.parity.grade() * b.parity.grade()).is_multiple_of(2) { -1.0 } else { 1.0 };
+    let sign1 = if !(a.parity.grade() * c.parity.grade()).is_multiple_of(2) {
+        -1.0
+    } else {
+        1.0
+    };
+    let sign2 = if !(b.parity.grade() * a.parity.grade()).is_multiple_of(2) {
+        -1.0
+    } else {
+        1.0
+    };
+    let sign3 = if !(c.parity.grade() * b.parity.grade()).is_multiple_of(2) {
+        -1.0
+    } else {
+        1.0
+    };
 
     let total = sign1 * a_bc.value + sign2 * b_ca.value + sign3 * c_ab.value;
     total.abs() < 1e-10
@@ -34,7 +42,10 @@ pub struct SuperLieAlgebra {
 
 impl SuperLieAlgebra {
     pub fn new(name: &str, generators: Vec<GradedElement>) -> Self {
-        SuperLieAlgebra { name: name.to_string(), generators }
+        SuperLieAlgebra {
+            name: name.to_string(),
+            generators,
+        }
     }
 
     /// Compute supercommutator of generators i and j.
@@ -48,7 +59,11 @@ impl SuperLieAlgebra {
         for i in 0..n {
             for j in 0..n {
                 for k in 0..n {
-                    if !super_jacobi_check(&self.generators[i], &self.generators[j], &self.generators[k]) {
+                    if !super_jacobi_check(
+                        &self.generators[i],
+                        &self.generators[j],
+                        &self.generators[k],
+                    ) {
                         return false;
                     }
                 }

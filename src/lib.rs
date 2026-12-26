@@ -8,26 +8,26 @@
 //! supertrace/superdeterminant (Berezinian), and an application to agent state
 //! spaces with fermionic (exclusive) and bosonic (inclusive) degrees of freedom.
 
+pub mod agent_state;
+pub mod berezin;
+pub mod exterior;
 pub mod graded;
-pub mod supercommutator;
 pub mod super_lie;
 pub mod superalgebra;
-pub mod exterior;
-pub mod symmetric;
-pub mod supermanifold;
+pub mod supercommutator;
 pub mod superform;
-pub mod berezin;
+pub mod supermanifold;
 pub mod supervector;
-pub mod agent_state;
+pub mod symmetric;
 
+pub use agent_state::*;
+pub use berezin::*;
+pub use exterior::*;
 pub use graded::*;
-pub use supercommutator::*;
 pub use super_lie::*;
 pub use superalgebra::*;
-pub use exterior::*;
-pub use symmetric::*;
-pub use supermanifold::*;
+pub use supercommutator::*;
 pub use superform::*;
-pub use berezin::*;
+pub use supermanifold::*;
 pub use supervector::*;
-pub use agent_state::*;
+pub use symmetric::*;

@@ -14,13 +14,22 @@ pub struct Supermanifold {
 
 impl Supermanifold {
     pub fn new(p: usize, q: usize, bosonic: Vec<String>, fermionic: Vec<String>) -> Self {
-        let bosonic_coords = if bosonic.len() == p { bosonic } else {
+        let bosonic_coords = if bosonic.len() == p {
+            bosonic
+        } else {
             (0..p).map(|i| format!("x{}", i)).collect()
         };
-        let fermionic_coords = if fermionic.len() == q { fermionic } else {
+        let fermionic_coords = if fermionic.len() == q {
+            fermionic
+        } else {
             (0..q).map(|i| format!("θ{}", i)).collect()
         };
-        Supermanifold { p, q, bosonic_coords, fermionic_coords }
+        Supermanifold {
+            p,
+            q,
+            bosonic_coords,
+            fermionic_coords,
+        }
     }
 
     /// The coordinate ring: functions are C^∞(ℝᵖ) ⊗ Λ(θ₁,...,θ_q).
@@ -66,10 +75,17 @@ impl CoordinateRing {
     /// Evaluate the superfunction at bosonic point index i.
     /// Returns all components as (mask, value) pairs.
     pub fn evaluate_at(&self, point_index: usize) -> Vec<(u64, f64)> {
-        self.functions.iter().map(|(mask, vals)| {
-            let v = if point_index < vals.len() { vals[point_index] } else { 0.0 };
-            (*mask, v)
-        }).collect()
+        self.functions
+            .iter()
+            .map(|(mask, vals)| {
+                let v = if point_index < vals.len() {
+                    vals[point_index]
+                } else {
+                    0.0
+                };
+                (*mask, v)
+            })
+            .collect()
     }
 
     /// The body (degree-0 part) of the superfunction.
@@ -79,7 +95,11 @@ impl CoordinateRing {
 
     /// The soul (all higher-degree parts).
     pub fn soul_masks(&self) -> Vec<u64> {
-        self.functions.keys().filter(|&&m| m != 0).cloned().collect()
+        self.functions
+            .keys()
+            .filter(|&&m| m != 0)
+            .cloned()
+            .collect()
     }
 }
 
@@ -116,9 +136,12 @@ mod tests {
 
     #[test]
     fn test_supermanifold_coords() {
-        let m = Supermanifold::new(2, 2,
+        let m = Supermanifold::new(
+            2,
+            2,
             vec!["x".into(), "y".into()],
-            vec!["θ".into(), "η".into()]);
+            vec!["θ".into(), "η".into()],
+        );
         assert_eq!(m.bosonic_coords, vec!["x", "y"]);
         assert_eq!(m.fermionic_coords, vec!["θ", "η"]);
     }

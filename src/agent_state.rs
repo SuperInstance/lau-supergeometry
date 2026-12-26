@@ -55,7 +55,11 @@ impl AgentState {
     /// Encode the state as a vector (bosonic values + fermionic indicators).
     pub fn to_vector(&self) -> Vec<f64> {
         let mut v: Vec<f64> = self.bosonic_dofs.iter().map(|(_, v)| *v).collect();
-        v.extend(self.fermionic_dofs.iter().map(|(_, occ)| if *occ { 1.0 } else { 0.0 }));
+        v.extend(
+            self.fermionic_dofs
+                .iter()
+                .map(|(_, occ)| if *occ { 1.0 } else { 0.0 }),
+        );
         v
     }
 }
@@ -90,11 +94,7 @@ impl MultiAgentSystem {
             for (name, occ) in &agent.fermionic_dofs {
                 if *occ {
                     if let Some((other_id, _)) = occupied.get(name) {
-                        violations.push((
-                            agent.agent_id.clone(),
-                            other_id.clone(),
-                            name.clone(),
-                        ));
+                        violations.push((agent.agent_id.clone(), other_id.clone(), name.clone()));
                     } else {
                         occupied.insert(name.clone(), (agent.agent_id.clone(), true));
                     }

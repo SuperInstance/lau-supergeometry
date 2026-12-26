@@ -16,10 +16,16 @@ pub struct SymmetricAlgebra {
 impl SymmetricAlgebra {
     pub fn new(parities: Vec<Parity>, labels: Vec<String>) -> Self {
         let n = parities.len();
-        let labels = if labels.len() == n { labels } else {
+        let labels = if labels.len() == n {
+            labels
+        } else {
             (0..n).map(|i| format!("x{}", i)).collect()
         };
-        SymmetricAlgebra { n_generators: n, generator_parities: parities, labels }
+        SymmetricAlgebra {
+            n_generators: n,
+            generator_parities: parities,
+            labels,
+        }
     }
 
     /// The symmetric product of generators i and j.
@@ -43,7 +49,14 @@ impl SymmetricAlgebra {
             for j in 0..self.n_generators {
                 let (v_ij, _) = self.sym_product(i, j);
                 let (v_ji, _) = self.sym_product(j, i);
-                let sign = if !(self.generator_parities[i].grade() * self.generator_parities[j].grade()).is_multiple_of(2) { -1.0 } else { 1.0 };
+                let sign = if !(self.generator_parities[i].grade()
+                    * self.generator_parities[j].grade())
+                .is_multiple_of(2)
+                {
+                    -1.0
+                } else {
+                    1.0
+                };
                 if (v_ij - sign * v_ji).abs() > 1e-10 {
                     return false;
                 }
@@ -54,9 +67,15 @@ impl SymmetricAlgebra {
 
     /// Generators as graded elements.
     pub fn generators_as_graded(&self) -> Vec<GradedElement> {
-        self.labels.iter().enumerate().map(|(i, l)| {
-            GradedElement { value: 1.0, parity: self.generator_parities[i], label: l.clone() }
-        }).collect()
+        self.labels
+            .iter()
+            .enumerate()
+            .map(|(i, l)| GradedElement {
+                value: 1.0,
+                parity: self.generator_parities[i],
+                label: l.clone(),
+            })
+            .collect()
     }
 }
 
@@ -77,10 +96,7 @@ mod tests {
 
     #[test]
     fn test_symmetric_fermionic_nilpotent() {
-        let s = SymmetricAlgebra::new(
-            vec![Parity::Odd],
-            vec!["θ".into()],
-        );
+        let s = SymmetricAlgebra::new(vec![Parity::Odd], vec!["θ".into()]);
         let (v, _) = s.sym_product(0, 0);
         assert!(v.abs() < 1e-10);
     }

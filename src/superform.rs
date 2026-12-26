@@ -26,7 +26,10 @@ impl SuperForm {
 
     /// Add a component: coefficient θ-mask, differential mask, value.
     pub fn add_component(&mut self, coeff_mask: u64, diff_mask: u64, value: f64) {
-        *self.components.entry((coeff_mask, diff_mask)).or_insert(0.0) += value;
+        *self
+            .components
+            .entry((coeff_mask, diff_mask))
+            .or_insert(0.0) += value;
     }
 
     /// Exterior derivative d: increases form degree by 1.
@@ -42,7 +45,11 @@ impl SuperForm {
                     // Add differential k
                     let new_diff = diff | (1 << k);
                     // Koszul sign: (-1)^(number of set bits below k in diff)
-                    let sign = if Self::count_bits_below(diff, k) % 2 == 0 { 1.0 } else { -1.0 };
+                    let sign = if Self::count_bits_below(diff, k) % 2 == 0 {
+                        1.0
+                    } else {
+                        -1.0
+                    };
                     result.add_component(coeff, new_diff, sign * val);
                 }
             }
@@ -66,10 +73,18 @@ impl SuperForm {
             for (&(c2, d2), &v2) in &other.components {
                 if d1 & d2 == 0 {
                     // Koszul sign for wedge of forms
-                    let _sign = if Self::count_bits_below(d1, 64) % 2 == 0 { 1.0 } else { -1.0 };
+                    let _sign = if Self::count_bits_below(d1, 64) % 2 == 0 {
+                        1.0
+                    } else {
+                        -1.0
+                    };
                     // Simplified sign calculation
                     let bits_d2_in_d1 = d2 & ((1u64 << d1.count_ones()) - 1);
-                    let actual_sign = if bits_d2_in_d1.count_ones().is_multiple_of(2) { 1.0 } else { -1.0 };
+                    let actual_sign = if bits_d2_in_d1.count_ones().is_multiple_of(2) {
+                        1.0
+                    } else {
+                        -1.0
+                    };
                     result.add_component(c1 | c2, d1 | d2, actual_sign * v1 * v2);
                 }
             }
@@ -79,10 +94,16 @@ impl SuperForm {
 
     /// Form degree (number of differentials).
     pub fn degree(&self) -> Option<u32> {
-        let degrees: std::collections::HashSet<u32> = self.components.keys()
+        let degrees: std::collections::HashSet<u32> = self
+            .components
+            .keys()
             .map(|(_, d)| d.count_ones())
             .collect();
-        if degrees.len() == 1 { Some(*degrees.iter().next().unwrap()) } else { None }
+        if degrees.len() == 1 {
+            Some(*degrees.iter().next().unwrap())
+        } else {
+            None
+        }
     }
 }
 
