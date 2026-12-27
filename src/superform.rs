@@ -9,7 +9,8 @@ use std::collections::HashMap;
 pub struct SuperForm {
     pub manifold_dim: (usize, usize), // (p, q)
     /// Components: (form_coefficient_mask, differential_mask) -> value
-    /// form_coefficient_mask encodes which θ's appear in the coefficient
+    /// form_coefficient_mask encodes which coordinates appear in the square-free
+    /// monomial coefficient (treated as commuting)
     /// differential_mask encodes which differentials (dx and dθ) appear
     pub components: HashMap<(u64, u64), f64>,
     pub labels: Vec<String>,
