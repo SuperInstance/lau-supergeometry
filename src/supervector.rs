@@ -37,13 +37,15 @@ impl SuperMatrix {
     pub fn new(p: usize, q: usize) -> Self {
         let n = p + q;
         SuperMatrix {
-            p, q,
+            p,
+            q,
             data: vec![vec![0.0; n]; n],
         }
     }
 
     pub fn from_block_matrix(
-        p: usize, q: usize,
+        p: usize,
+        q: usize,
         a: &[Vec<f64>], // p×p
         b: &[Vec<f64>], // p×q
         c: &[Vec<f64>], // q×p
@@ -52,12 +54,20 @@ impl SuperMatrix {
         let n = p + q;
         let mut data = vec![vec![0.0; n]; n];
         for i in 0..p {
-            for j in 0..p { data[i][j] = a[i][j]; }
-            for j in 0..q { data[i][p + j] = b[i][j]; }
+            for j in 0..p {
+                data[i][j] = a[i][j];
+            }
+            for j in 0..q {
+                data[i][p + j] = b[i][j];
+            }
         }
         for i in 0..q {
-            for j in 0..p { data[p + i][j] = c[i][j]; }
-            for j in 0..q { data[p + i][p + j] = d[i][j]; }
+            for j in 0..p {
+                data[p + i][j] = c[i][j];
+            }
+            for j in 0..q {
+                data[p + i][p + j] = d[i][j];
+            }
         }
         SuperMatrix { p, q, data }
     }
@@ -112,7 +122,9 @@ impl SuperMatrix {
                 if self.q > 0 {
                     let det_a = a.determinant();
                     let det_dp = d_prime.determinant();
-                    if det_dp.abs() < 1e-15 { return None; }
+                    if det_dp.abs() < 1e-15 {
+                        return None;
+                    }
                     return Some(det_a / det_dp);
                 } else {
                     // q = 0: Berezinian = det(A)
@@ -126,9 +138,15 @@ impl SuperMatrix {
             if let Some(d_inv) = d.clone().try_inverse() {
                 let bd_inv_c = &b * &d_inv * &c;
                 let a_prime = &a - &bd_inv_c;
-                let det_a_prime = if self.p > 0 { a_prime.determinant() } else { 1.0 };
+                let det_a_prime = if self.p > 0 {
+                    a_prime.determinant()
+                } else {
+                    1.0
+                };
                 let det_d = d.determinant();
-                if det_d.abs() < 1e-15 { return None; }
+                if det_d.abs() < 1e-15 {
+                    return None;
+                }
                 return Some(det_a_prime / det_d);
             }
         }
@@ -153,8 +171,8 @@ impl SuperMatrix {
     }
 }
 
-/// Verify supertrace identity: str([A,B]) = 0 for supermatrices
-/// where [A,B] = AB - (-1)^|row||col| BA (graded commutator).
+/// Verify supertrace identity: str(\[A,B\]) = 0 for supermatrices
+/// where \[A,B\] = AB - (-1)^|row||col| BA (graded commutator).
 /// For diagonal matrices, this simplifies nicely.
 pub fn supertrace_supercommutator_vanishes(a: &SuperMatrix, b: &SuperMatrix) -> bool {
     let ab = a.mul(b);
@@ -178,7 +196,8 @@ mod tests {
     #[test]
     fn test_supertrace_identity() {
         let m = SuperMatrix::from_block_matrix(
-            2, 1,
+            2,
+            1,
             &[vec![1.0, 2.0], vec![3.0, 4.0]],
             &[vec![5.0], vec![6.0]],
             &[vec![7.0, 8.0]],
@@ -191,7 +210,8 @@ mod tests {
     #[test]
     fn test_supertrace_vs_trace() {
         let m = SuperMatrix::from_block_matrix(
-            1, 1,
+            1,
+            1,
             &[vec![3.0]],
             &[vec![2.0]],
             &[vec![1.0]],
@@ -206,7 +226,8 @@ mod tests {
     fn test_berezinian_diagonal() {
         // Diagonal: Ber(diag(a₁,...,aₚ, d₁,...,d_q)) = (a₁·...·aₚ)/(d₁·...·d_q)
         let m = SuperMatrix::from_block_matrix(
-            2, 1,
+            2,
+            1,
             &[vec![2.0, 0.0], vec![0.0, 3.0]],
             &[vec![0.0], vec![0.0]],
             &[vec![0.0, 0.0]],
@@ -220,7 +241,8 @@ mod tests {
     #[test]
     fn test_berezinian_identity() {
         let m = SuperMatrix::from_block_matrix(
-            2, 2,
+            2,
+            2,
             &[vec![1.0, 0.0], vec![0.0, 1.0]],
             &[vec![0.0, 0.0], vec![0.0, 0.0]],
             &[vec![0.0, 0.0], vec![0.0, 0.0]],
@@ -233,7 +255,8 @@ mod tests {
     #[test]
     fn test_berezinian_with_off_diagonal() {
         let m = SuperMatrix::from_block_matrix(
-            2, 1,
+            2,
+            1,
             &[vec![1.0, 0.0], vec![0.0, 2.0]],
             &[vec![1.0], vec![0.0]],
             &[vec![0.0, 1.0]],
@@ -249,14 +272,16 @@ mod tests {
     #[test]
     fn test_supertrace_linearity() {
         let m1 = SuperMatrix::from_block_matrix(
-            1, 1,
+            1,
+            1,
             &[vec![2.0]],
             &[vec![0.0]],
             &[vec![0.0]],
             &[vec![3.0]],
         );
         let m2 = SuperMatrix::from_block_matrix(
-            1, 1,
+            1,
+            1,
             &[vec![4.0]],
             &[vec![0.0]],
             &[vec![0.0]],
@@ -271,13 +296,8 @@ mod tests {
     #[test]
     fn test_berezinian_pure_bosonic() {
         // When q=0, Berezinian = det(A)
-        let m = SuperMatrix::from_block_matrix(
-            2, 0,
-            &[vec![1.0, 2.0], vec![3.0, 4.0]],
-            &[],
-            &[],
-            &[],
-        );
+        let m =
+            SuperMatrix::from_block_matrix(2, 0, &[vec![1.0, 2.0], vec![3.0, 4.0]], &[], &[], &[]);
         // det = 1*4 - 2*3 = -2
         let ber = m.berezinian().unwrap();
         assert!((ber - (-2.0)).abs() < 1e-10);
@@ -286,14 +306,16 @@ mod tests {
     #[test]
     fn test_super_matrix_multiply() {
         let a = SuperMatrix::from_block_matrix(
-            1, 1,
+            1,
+            1,
             &[vec![2.0]],
             &[vec![0.0]],
             &[vec![0.0]],
             &[vec![3.0]],
         );
         let b = SuperMatrix::from_block_matrix(
-            1, 1,
+            1,
+            1,
             &[vec![4.0]],
             &[vec![0.0]],
             &[vec![0.0]],

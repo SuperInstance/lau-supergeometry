@@ -15,10 +15,14 @@ pub struct SuperAlgebra {
 
 impl SuperAlgebra {
     pub fn new(name: &str, basis: Vec<GradedElement>) -> Self {
-        SuperAlgebra { name: name.to_string(), basis, mult_table: HashMap::new() }
+        SuperAlgebra {
+            name: name.to_string(),
+            basis,
+            mult_table: HashMap::new(),
+        }
     }
 
-    /// Set multiplication: basis[i] * basis[j] = value with label.
+    /// Set multiplication: basis\[i\] * basis\[j\] = value with label.
     pub fn set_product(&mut self, i: usize, j: usize, value: f64, label: &str) {
         self.mult_table.insert((i, j), (value, label.to_string()));
     }
@@ -28,7 +32,9 @@ impl SuperAlgebra {
         let a = &self.basis[i];
         let b = &self.basis[j];
         let result_parity = a.parity.combine(b.parity);
-        self.mult_table.get(&(i, j)).map(|(v, _)| (*v, result_parity))
+        self.mult_table
+            .get(&(i, j))
+            .map(|(v, _)| (*v, result_parity))
     }
 
     /// Check if the algebra is supercommutative: ab = (-1)^|a||b| ba.
@@ -37,7 +43,13 @@ impl SuperAlgebra {
         for i in 0..n {
             for j in 0..n {
                 if let (Some(ab), Some(ba)) = (self.multiply(i, j), self.multiply(j, i)) {
-                    let sign = if !(self.basis[i].parity.grade() * self.basis[j].parity.grade()).is_multiple_of(2) { -1.0 } else { 1.0 };
+                    let sign = if !(self.basis[i].parity.grade() * self.basis[j].parity.grade())
+                        .is_multiple_of(2)
+                    {
+                        -1.0
+                    } else {
+                        1.0
+                    };
                     if (ab.0 - sign * ba.0).abs() > 1e-10 {
                         return false;
                     }
@@ -57,9 +69,13 @@ impl SuperAlgebra {
                     let right = self.multiply(j, k).map(|(v, _)| v);
                     if let (Some(_ab), Some(_bc)) = (left, right) {
                         // Simplified check for scalar algebras
-                        let labc = self.mult_table.get(&(i, j))
+                        let labc = self
+                            .mult_table
+                            .get(&(i, j))
                             .and_then(|_| self.mult_table.get(&(i, k)));
-                        let rabc = self.mult_table.get(&(j, k))
+                        let rabc = self
+                            .mult_table
+                            .get(&(j, k))
                             .and_then(|_| self.mult_table.get(&(i, k)));
                         if let (Some(l), Some(r)) = (labc, rabc) {
                             if (l.0 - r.0).abs() > 1e-10 {
@@ -80,10 +96,7 @@ mod tests {
 
     #[test]
     fn test_super_algebra_basic() {
-        let basis = vec![
-            GradedElement::even(1.0, "1"),
-            GradedElement::odd(1.0, "θ"),
-        ];
+        let basis = vec![GradedElement::even(1.0, "1"), GradedElement::odd(1.0, "θ")];
         let mut alg = SuperAlgebra::new("Λ(θ)", basis);
         alg.set_product(0, 0, 1.0, "1");
         alg.set_product(0, 1, 1.0, "θ");

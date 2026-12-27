@@ -12,10 +12,15 @@ pub struct ExteriorAlgebra {
 
 impl ExteriorAlgebra {
     pub fn new(n: usize, labels: Vec<String>) -> Self {
-        let labels = if labels.len() == n { labels } else {
+        let labels = if labels.len() == n {
+            labels
+        } else {
             (0..n).map(|i| format!("e{}", i)).collect()
         };
-        ExteriorAlgebra { n_generators: n, generator_labels: labels }
+        ExteriorAlgebra {
+            n_generators: n,
+            generator_labels: labels,
+        }
     }
 
     /// Dimension of the exterior algebra: 2^n.
@@ -25,7 +30,9 @@ impl ExteriorAlgebra {
 
     /// Dimension of the k-forms subspace: C(n, k).
     pub fn form_dimension(&self, k: usize) -> usize {
-        if k > self.n_generators { 0 } else {
+        if k > self.n_generators {
+            0
+        } else {
             let mut binom: usize = 1;
             for i in 0..k.min(self.n_generators - k) {
                 binom = binom * (self.n_generators - i) / (i + 1);
@@ -52,12 +59,18 @@ impl ExteriorAlgebra {
         let mut a_bits: Vec<u64> = vec![];
         let mut b_bits: Vec<u64> = vec![];
         for i in 0..self.n_generators {
-            if a_mask & (1 << i) != 0 { a_bits.push(i as u64); }
-            if b_mask & (1 << i) != 0 { b_bits.push(i as u64); }
+            if a_mask & (1 << i) != 0 {
+                a_bits.push(i as u64);
+            }
+            if b_mask & (1 << i) != 0 {
+                b_bits.push(i as u64);
+            }
         }
         for &ai in &a_bits {
             for &bj in &b_bits {
-                if ai > bj { sign *= -1; }
+                if ai > bj {
+                    sign *= -1;
+                }
             }
         }
         sign
@@ -75,9 +88,11 @@ impl ExteriorAlgebra {
     /// The exterior algebra is a superalgebra with even/odd grading by form degree.
     /// All generators are odd.
     pub fn generators_as_graded(&self) -> Vec<GradedElement> {
-        self.generator_labels.iter().enumerate().map(|(i, l)| {
-            GradedElement::odd(1.0, &format!("{}(d{})", l, i))
-        }).collect()
+        self.generator_labels
+            .iter()
+            .enumerate()
+            .map(|(i, l)| GradedElement::odd(1.0, &format!("{}(d{})", l, i)))
+            .collect()
     }
 }
 

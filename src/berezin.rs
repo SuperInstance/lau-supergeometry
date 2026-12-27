@@ -16,10 +16,15 @@ pub struct BerezinIntegrator {
 
 impl BerezinIntegrator {
     pub fn new(n: usize, labels: Vec<String>) -> Self {
-        let labels = if labels.len() == n { labels } else {
+        let labels = if labels.len() == n {
+            labels
+        } else {
             (0..n).map(|i| format!("θ{}", i)).collect()
         };
-        BerezinIntegrator { n_variables: n, labels }
+        BerezinIntegrator {
+            n_variables: n,
+            labels,
+        }
     }
 
     /// Integrate over a single Grassmann variable.
@@ -40,15 +45,23 @@ impl BerezinIntegrator {
     /// Iterated Berezin integral: integrate over variable `var_index`.
     /// For a function f(θ₀,...,θ_{n-1}), integrating over θ_k:
     /// Extract the coefficient of θ_k and drop θ_k from all monomials.
-    pub fn integrate_over(&self, coefficients: &std::collections::HashMap<u64, f64>, var_index: usize) -> std::collections::HashMap<u64, f64> {
+    pub fn integrate_over(
+        &self,
+        coefficients: &std::collections::HashMap<u64, f64>,
+        var_index: usize,
+    ) -> std::collections::HashMap<u64, f64> {
         let bit = 1u64 << var_index;
         let mut result = std::collections::HashMap::new();
         for (&mask, &val) in coefficients {
             if mask & bit != 0 {
                 // This monomial contains θ_{var_index}, so it contributes
                 let reduced_mask = mask ^ bit; // remove the bit
-                // Sign from moving θ_{var_index} to the front
-                let sign = if Self::count_bits_below(mask, var_index) % 2 == 0 { 1.0 } else { -1.0 };
+                                               // Sign from moving θ_{var_index} to the front
+                let sign = if Self::count_bits_below(mask, var_index) % 2 == 0 {
+                    1.0
+                } else {
+                    -1.0
+                };
                 *result.entry(reduced_mask).or_insert(0.0) += sign * val;
             }
             // Monomials without θ_{var_index} contribute 0 (their derivative)
@@ -76,7 +89,11 @@ impl BerezinIntegrator {
     /// ∫ f(θ) dθ = ∫ f(θ') Ber(J) dθ'
     /// where Ber(J) is the Berezinian of the Jacobian.
     pub fn change_of_variables_sign(&self, is_orientation_preserving: bool) -> f64 {
-        if is_orientation_preserving { 1.0 } else { -1.0 }
+        if is_orientation_preserving {
+            1.0
+        } else {
+            -1.0
+        }
     }
 }
 

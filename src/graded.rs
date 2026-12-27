@@ -49,15 +49,27 @@ pub struct GradedElement {
 
 impl GradedElement {
     pub fn even(value: f64, label: &str) -> Self {
-        GradedElement { value, parity: Parity::Even, label: label.to_string() }
+        GradedElement {
+            value,
+            parity: Parity::Even,
+            label: label.to_string(),
+        }
     }
 
     pub fn odd(value: f64, label: &str) -> Self {
-        GradedElement { value, parity: Parity::Odd, label: label.to_string() }
+        GradedElement {
+            value,
+            parity: Parity::Odd,
+            label: label.to_string(),
+        }
     }
 
-    pub fn is_even(&self) -> bool { self.parity == Parity::Even }
-    pub fn is_odd(&self) -> bool { self.parity == Parity::Odd }
+    pub fn is_even(&self) -> bool {
+        self.parity == Parity::Even
+    }
+    pub fn is_odd(&self) -> bool {
+        self.parity == Parity::Odd
+    }
 
     /// The sign factor (-1)^|a|.
     pub fn sign(&self) -> i64 {
@@ -75,7 +87,10 @@ impl fmt::Display for GradedElement {
 impl Add for GradedElement {
     type Output = GradedElement;
     fn add(self, rhs: GradedElement) -> GradedElement {
-        assert_eq!(self.parity, rhs.parity, "Cannot add elements of different parity");
+        assert_eq!(
+            self.parity, rhs.parity,
+            "Cannot add elements of different parity"
+        );
         GradedElement {
             value: self.value + rhs.value,
             parity: self.parity,
@@ -87,7 +102,10 @@ impl Add for GradedElement {
 impl Sub for GradedElement {
     type Output = GradedElement;
     fn sub(self, rhs: GradedElement) -> GradedElement {
-        assert_eq!(self.parity, rhs.parity, "Cannot subtract elements of different parity");
+        assert_eq!(
+            self.parity, rhs.parity,
+            "Cannot subtract elements of different parity"
+        );
         GradedElement {
             value: self.value - rhs.value,
             parity: self.parity,
@@ -99,7 +117,11 @@ impl Sub for GradedElement {
 impl Neg for GradedElement {
     type Output = GradedElement;
     fn neg(self) -> GradedElement {
-        GradedElement { value: -self.value, parity: self.parity, label: format!("-{}", self.label) }
+        GradedElement {
+            value: -self.value,
+            parity: self.parity,
+            label: format!("-{}", self.label),
+        }
     }
 }
 
@@ -129,7 +151,10 @@ impl Default for GradedVec {
 
 impl GradedVec {
     pub fn new() -> Self {
-        GradedVec { even_part: vec![], odd_part: vec![] }
+        GradedVec {
+            even_part: vec![],
+            odd_part: vec![],
+        }
     }
 
     pub fn add_even(&mut self, coeff: f64, label: &str) {

@@ -4,7 +4,11 @@ use crate::graded::{GradedElement, Parity};
 
 /// Sign factor (-1)^(|a|*|b|) using grades directly.
 fn super_sign(a: Parity, b: Parity) -> f64 {
-    if a.grade() * b.grade() == 1 { -1.0 } else { 1.0 }
+    if a.grade() * b.grade() == 1 {
+        -1.0
+    } else {
+        1.0
+    }
 }
 
 /// Compute the supercommutator [a, b] = ab - (-1)^|a||b| ba.
@@ -33,7 +37,7 @@ pub fn supercomm_scalar(
     (result, result_parity)
 }
 
-/// Verify graded symmetry: [a,b] = -(-1)^|a||b| [b,a]
+/// Verify graded symmetry: \[a,b\] = -(-1)^|a||b| \[b,a\]
 pub fn check_graded_symmetry(a: &GradedElement, b: &GradedElement) -> bool {
     let ab = supercommutator(a, b);
     let ba = supercommutator(b, a);
