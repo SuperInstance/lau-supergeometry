@@ -1,11 +1,12 @@
 [package]
 name = "lau-supergeometry"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 readme = "README.md"
 documentation = "https://docs.rs/lau-supergeometry"
-description = "Supergeometry: Z₂-graded algebras, supercommutators, Berezinian, supermanifolds, and agent state spaces with fermionic/bosonic degrees of freedom"
+exclude = ["AGENT.md", "CLAUDE.md", "memory/", "target/"]
+description = "Simple real-number models of supergeometry: graded signs, forms, Berezin integration, supermatrices"
 repository = "https://github.com/SuperInstance/lau-supergeometry"
 
 [dependencies]

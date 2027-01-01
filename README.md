@@ -14,6 +14,8 @@ This crate provides a Rust implementation of **supergeometry** — the mathemati
 
 **Prior-art note (2026-12-27, crates.io API):** no crate by that name was found on crates.io in the 2026-12-27 check, and no direct equivalent is claimed under the names `supermath` or `superalgebra-rs`; superalgebra is otherwise handled inside general computer-algebra systems.
 
+Corrections in the 0.2 line: `exterior_derivative` differentiates the coefficients as well as the differentials (d(1) is now 0, not the constant form) and `wedge` has the right Koszul sign and returns `Option`; `function_dimension` is 2^q, not q²; `is_associative` really checks the multiplication table instead of comparing the table against itself; `berezinian` returns `None` where a real odd block makes the two formulas disagree instead of silently preferring one; odd generators of the symmetric algebra anticommute; the 64-bit coefficient masks are capped at 64 generators rather than overflowing the shift; and a mismatched size or an out-of-range index gives NaN, `None` or `false` instead of a panic — adding or subtracting graded elements of different parity is NaN, not an assertion failure.
+
 ---
 
 ## Theory
@@ -58,31 +60,30 @@ f(x,θ) = f₀(x) + f₁(x)θ₁ + ... + f_{2^q-1}(x)θ₁θ₂...θ_q
 
 ## Worked examples
 
-### Supercommutator example
-```text
+### Graded elements, Berezin integration, supermatrices and agent state
+
+```rust
 use lau_supergeometry::*;
 
+// Z₂-graded elements
+let x = GradedElement::even(3.0, "x");
 let theta = GradedElement::odd(1.0, "θ");
 let eta = GradedElement::odd(2.0, "η");
+
+// Odd × Odd = Even (with sign flip in commutator)
+let product = theta.clone() * eta.clone();
+assert_eq!(product.parity, Parity::Even);
+
+// Supercommutator: [θ, η] = θη + ηθ = 2θη (anticommutator for odd elements)
 let bracket = supercommutator(&theta, &eta);
-assert_eq!(bracket.value, 12.0); // 1*2 - (-1)^(1*1)*2*1 = 2 + 2 = 4
-assert_eq!(bracket.parity, Parity::Even);
-```
 
-### Berezin integral example
-```text
-use lau_supergeometry::*;
-
+// Berezin integral over 2 Grassmann variables
 let integrator = BerezinIntegrator::new(2, vec![]);
 let mut coeffs = std::collections::HashMap::new();
 coeffs.insert(0b11, 5.0); // 5·θ₁θ₂
-assert_eq!(integrator.integrate(&coeffs), 5.0);
-```
+assert_eq!(integrator.integrate(&coeffs), 5.0); // ∫ 5·θ₁θ₂ dθ₂dθ₁ = 5
 
-### Supermatrix Berezinian example
-```text
-use lau_supergeometry::*;
-
+// Supermatrix with supertrace and Berezinian
 let m = SuperMatrix::from_block_matrix(
     2, 1,
     &[vec![2.0, 0.0], vec![0.0, 3.0]],  // A (2×2)
@@ -90,8 +91,19 @@ let m = SuperMatrix::from_block_matrix(
     &[vec![0.0, 0.0]],                    // C (1×2)
     &[vec![4.0]],                         // D (1×1)
 );
-assert_eq!(m.supertrace(), 1.0);  // tr(A) - tr(D) = 5 - 4 = 1
-assert_eq!(m.berezinian(), Some(1.5)); // det(A)/det(D) = 6/4 = 1.5
+assert_eq!(m.supertrace(), (2.0 + 3.0) - 4.0);  // tr(A) - tr(D) = 1
+assert_eq!(m.berezinian(), Some(6.0 / 4.0));     // det(A)/det(D) = 1.5
+
+// Agent state with fermionic exclusion
+let mut sys = MultiAgentSystem::new();
+let mut a1 = AgentState::new("agent-1");
+a1.add_bosonic("position", 3.25);
+a1.add_fermionic("leader", true);
+let mut a2 = AgentState::new("agent-2");
+a2.add_fermionic("leader", true);  // conflict!
+sys.add_agent(a1);
+sys.add_agent(a2);
+assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 ```
 
 ---
@@ -105,7 +117,8 @@ assert_eq!(m.berezinian(), Some(1.5)); // det(A)/det(D) = 6/4 = 1.5
 | `Parity` | `Even` or `Odd` — the Z₂ grade |
 | `Parity::combine(a, b)` | Z₂ addition (XOR) |
 | `Parity::sign()` | Returns `(-1)^|p|`: `+1` for even, `-1` for odd |
-| `GradedElement` | A labeled scalar with parity. Supports `+`, `-`, `×` (parity-aware) |
+| `Parity::grade()` | The grade as `0` or `1` |
+| `GradedElement` | A labeled scalar with parity. Supports `+`, `-`, `×` (parity-aware); mixing parities in `+`/`-` gives NaN |
 | `GradedVec` | General graded vector with separate even/odd components |
 
 ### `supercommutator` — Graded Brackets
@@ -131,25 +144,27 @@ assert_eq!(m.berezinian(), Some(1.5)); // det(A)/det(D) = 6/4 = 1.5
 | `set_product(i, j, val, label)` | Define multiplication table |
 | `multiply(i, j)` | Multiply basis elements |
 | `is_supercommutative()` | Check `ab = (-1)^|a||b| ba` |
-| `is_associative()` | Check `(ab)c = a(bc)` |
+| `is_associative()` | Check `(ab)c = a(bc)` against the multiplication table |
 
 ### `exterior` — Exterior Algebra Λ(V)
 
 | Type / Method | Description |
 |---|---|
-| `ExteriorAlgebra::new(n, labels)` | Λ(V) on n generators |
+| `ExteriorAlgebra::new(n, labels)` | Λ(V) on n generators (n capped at 64: masks are 64 bits wide) |
 | `dimension()` | Returns `2^n` |
-| `form_dimension(k)` | Returns `C(n, k)` |
+| `form_dimension(k)` | Returns `C(n, k)`, and 0 for `k > n` |
 | `wedge(a_mask, b_mask)` | Wedge product (returns `None` if generators overlap → 0) |
 | `koszul_sign(a_mask, b_mask)` | Sign from reordering |
-| `signed_wedge(a, b)` | Full wedge with Koszul sign |
+| `signed_wedge(a, b_mask)` | Full wedge with Koszul sign |
+| `generators_as_graded()` | The generators as `GradedElement`s |
 
 ### `symmetric` — Super-Symmetric Algebra S(V)
 
 | Method | Description |
 |---|---|
-| `sym_product(i, j)` | Super-symmetric product (nilpotent for odd self-products) |
+| `sym_product(i, j)` | Super-symmetric product (odd generators anticommute and are nilpotent for self-products) |
 | `is_supercommutative()` | Check graded commutativity |
+| `generators_as_graded()` | The generators as `GradedElement`s |
 
 ### `supermanifold` — Supermanifolds (p|q)
 
@@ -159,7 +174,9 @@ assert_eq!(m.berezinian(), Some(1.5)); // det(A)/det(D) = 6/4 = 1.5
 | `coordinate_ring()` | Returns `CoordinateRing` — functions f(x,θ) |
 | `CoordinateRing::set_body(values)` | Set the θ-free part |
 | `CoordinateRing::set_component(mask, values)` | Set a θ-monomial component |
-| `ring_rank()` | Returns `2^q` |
+| `function_dimension()` | Number of θ-monomials, `2^q` |
+| `ring_rank()` | Same count, saturating rather than overflowing the shift |
+| `CoordinateRing::evaluate_at(i)` | The monomials and their values at point `i` |
 
 ### `superform` — Differential Forms on Supermanifolds
 
@@ -167,8 +184,9 @@ assert_eq!(m.berezinian(), Some(1.5)); // det(A)/det(D) = 6/4 = 1.5
 |---|---|
 | `SuperForm::new(p, q)` | Create form on (p\|q) manifold |
 | `add_component(coeff_mask, diff_mask, value)` | Add a term |
-| `exterior_derivative()` | Compute dω |
-| `wedge(other)` | Wedge product of superforms |
+| `exterior_derivative()` | Compute dω (differentiates the coefficients as well as the differentials) |
+| `wedge(other)` | Wedge product of superforms, with the Koszul sign; `None` if the degrees do not match |
+| `degree()` | The degree of the form, if it is homogeneous |
 | `volume_form(p, q)` | Standard volume form `dx₁∧...∧dx_p∧dθ₁∧...∧dθ_q` |
 
 ### `berezin` — Berezin Integration
@@ -179,17 +197,23 @@ assert_eq!(m.berezinian(), Some(1.5)); // det(A)/det(D) = 6/4 = 1.5
 | `integrate(coefficients)` | Extracts coefficient of top form θ₁...θₙ |
 | `integrate_over(coeffs, var_index)` | Iterated integration over one variable |
 | `integrate_iterated(coeffs)` | Full iterated Berezin integral |
+| `integrate_single(constant, theta_coeff)` | One-variable integral |
+| `change_of_variables_sign(orientation_preserving)` | Sign of a Berezin change of variables |
 
 ### `supervector` — Supertrace & Berezinian
 
 | Type / Method | Description |
 |---|---|
 | `SuperVectorSpace::new(p, q)` | (p\|q) supervector space |
+| `SuperVectorSpace::total_dimension()` | p + q |
 | `SuperMatrix::new(p, q)` | Block matrix `[A B; C D]` on a (p\|q) space |
 | `SuperMatrix::from_block_matrix(...)` | Construct from A, B, C, D blocks |
 | `supertrace()` | `str(M) = tr(A) - tr(D)` |
-| `berezinian()` | `Ber(M) = det(A) / det(D - CA⁻¹B)` |
+| `trace()` | The ordinary trace of the whole matrix |
+| `berezinian()` | `Ber(M) = det(A) / det(D - CA⁻¹B)`; `None` when the two formulas disagree |
+| `mul(other)` | The supermatrix product |
 | `block_a/b/c/d()` | Extract individual blocks |
+| `supertrace_supercommutator_vanishes(a, b)` | Checks `str([A,B]) = 0` |
 
 ### `agent_state` — Multi-Agent Systems
 
@@ -198,7 +222,12 @@ assert_eq!(m.berezinian(), Some(1.5)); // det(A)/det(D) = 6/4 = 1.5
 | `AgentState::new(id)` | Agent with bosonic/fermionic DOFs |
 | `add_bosonic(name, value)` | Add continuous DOF (e.g., position) |
 | `add_fermionic(name, occupied)` | Add binary DOF (e.g., role assignment) |
+| `AgentState::dimension()` | The (bosonic, fermionic) counts |
+| `AgentState::super_vector_space()` | The state as a supervector space |
+| `AgentState::to_vector()` | The state as a flat vector |
 | `MultiAgentSystem::check_exclusion()` | Verify no two agents share a fermionic DOF |
+| `MultiAgentSystem::total_dimension()` | The (bosonic, fermionic) counts of the whole system |
+| `MultiAgentSystem::to_super_matrix()` | The system as a supermatrix |
 | `MultiAgentSystem::berezinian()` | Berezinian of combined state matrix |
 
 ### Install
@@ -207,7 +236,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-lau-supergeometry = "0.1"
+lau-supergeometry = "0.2"
 ```
 
 Requires Rust 2021 edition. Dependencies: `nalgebra`, `serde`, `num-traits`.
@@ -222,6 +251,7 @@ Requires Rust 2021 edition. Dependencies: `nalgebra`, `serde`, `num-traits`.
 - No support for non-associative superalgebras.
 - No support for supermanifold charts or transition maps.
 - No support for superconnections or supercurvature.
+- Coefficient masks are 64 bits wide, so at most 64 generators.
 
 ---
 

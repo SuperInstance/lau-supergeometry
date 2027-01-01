@@ -9,7 +9,8 @@ use std::collections::HashMap;
 pub struct SuperForm {
     pub manifold_dim: (usize, usize), // (p, q)
     /// Components: (form_coefficient_mask, differential_mask) -> value
-    /// form_coefficient_mask encodes which θ's appear in the coefficient
+    /// form_coefficient_mask encodes which coordinates appear in the square-free
+    /// monomial coefficient (treated as commuting)
     /// differential_mask encodes which differentials (dx and dθ) appear
     pub components: HashMap<(u64, u64), f64>,
     pub labels: Vec<String>,
@@ -32,25 +33,25 @@ impl SuperForm {
             .or_insert(0.0) += value;
     }
 
-    /// Exterior derivative d: increases form degree by 1.
-    /// For a 0-form f: df = Σ ∂f/∂xᵢ dxᵢ + Σ ∂f/∂θⱼ dθⱼ
-    /// Here we compute the structure symbolically.
+    /// The exterior derivative of a form whose coefficients are square-free
+    /// monomials (`coeff_mask`) in commuting coordinates:
+    /// d(x_S dx_D) = sum over k in S, not in D, of dx_k dx_D times x_{S-k}.
+    ///
+    /// All differentials anticommute, also for the odd directions, so this is
+    /// not the super de Rham complex when `q > 0`.
     pub fn exterior_derivative(&self) -> SuperForm {
-        // Simplified: shift differential mask by adding one new differential
         let mut result = SuperForm::new(self.manifold_dim.0, self.manifold_dim.1);
-        let total_diffs = self.manifold_dim.0 + self.manifold_dim.1;
         for (&(coeff, diff), &val) in &self.components {
-            for k in 0..total_diffs as u64 {
-                if diff & (1 << k) == 0 {
-                    // Add differential k
-                    let new_diff = diff | (1 << k);
-                    // Koszul sign: (-1)^(number of set bits below k in diff)
+            for k in 0..64u64 {
+                let bit = 1u64 << k;
+                if coeff & bit != 0 && diff & bit == 0 {
+                    // sign from moving dx_k past the differentials below it
                     let sign = if Self::count_bits_below(diff, k) % 2 == 0 {
                         1.0
                     } else {
                         -1.0
                     };
-                    result.add_component(coeff, new_diff, sign * val);
+                    result.add_component(coeff ^ bit, diff | bit, sign * val);
                 }
             }
         }
@@ -66,30 +67,28 @@ impl SuperForm {
         }
     }
 
-    /// Wedge product of two superforms.
-    pub fn wedge(&self, other: &SuperForm) -> SuperForm {
+    /// Wedge product. `None` if the product needs a coordinate squared, which
+    /// the square-free coefficients cannot hold.
+    pub fn wedge(&self, other: &SuperForm) -> Option<SuperForm> {
         let mut result = SuperForm::new(self.manifold_dim.0, self.manifold_dim.1);
         for (&(c1, d1), &v1) in &self.components {
             for (&(c2, d2), &v2) in &other.components {
-                if d1 & d2 == 0 {
-                    // Koszul sign for wedge of forms
-                    let _sign = if Self::count_bits_below(d1, 64) % 2 == 0 {
-                        1.0
-                    } else {
-                        -1.0
-                    };
-                    // Simplified sign calculation
-                    let bits_d2_in_d1 = d2 & ((1u64 << d1.count_ones()) - 1);
-                    let actual_sign = if bits_d2_in_d1.count_ones().is_multiple_of(2) {
-                        1.0
-                    } else {
-                        -1.0
-                    };
-                    result.add_component(c1 | c2, d1 | d2, actual_sign * v1 * v2);
+                if d1 & d2 != 0 {
+                    continue;
                 }
+                if c1 & c2 != 0 {
+                    return None;
+                }
+                // one swap for each pair (i in d1, j in d2) with i > j
+                let swaps: u32 = (0..64u64)
+                    .filter(|j| d2 & (1 << j) != 0)
+                    .map(|j| d1.count_ones() - Self::count_bits_below(d1, j + 1))
+                    .sum();
+                let sign = if swaps.is_multiple_of(2) { 1.0 } else { -1.0 };
+                result.add_component(c1 | c2, d1 | d2, sign * v1 * v2);
             }
         }
-        result
+        Some(result)
     }
 
     /// Form degree (number of differentials).
@@ -107,15 +106,15 @@ impl SuperForm {
     }
 }
 
-/// Top superform (volume form) on a (p|q) supermanifold.
+/// The volume form dx1..dxp dθ1..dθq, on at most 64 directions.
 pub fn volume_form(p: usize, q: usize) -> SuperForm {
     let mut f = SuperForm::new(p, q);
-    // dx₁ ∧ ... ∧ dx_p ∧ dθ₁ ∧ ... ∧ dθ_q
-    let total = p + q;
-    let _full_mask = (1u64 << total) - 1;
-    // But dxᵢ occupies bits 0..p, dθⱼ occupies bits p..p+q
-    // For the standard volume form, coefficient = 1 (body), diff mask = all
-    let diff_mask = (1u64 << total) - 1;
+    let total = p.saturating_add(q).min(64);
+    let diff_mask = if total == 64 {
+        u64::MAX
+    } else {
+        (1u64 << total) - 1
+    };
     f.add_component(0, diff_mask, 1.0);
     f
 }
@@ -137,14 +136,14 @@ mod tests {
         f1.add_component(0, 0b01, 1.0); // dx₁
         let mut f2 = SuperForm::new(2, 0);
         f2.add_component(0, 0b10, 1.0); // dx₂
-        let f12 = f1.wedge(&f2);
+        let f12 = f1.wedge(&f2).unwrap();
         assert!(f12.components.contains_key(&(0, 0b11)));
     }
 
     #[test]
     fn test_exterior_derivative() {
         let mut f = SuperForm::new(1, 1);
-        f.add_component(0, 0, 1.0); // 0-form (function)
+        f.add_component(0b01, 0, 1.0); // the function x0
         let df = f.exterior_derivative();
         assert!(!df.components.is_empty());
     }

@@ -86,13 +86,15 @@ impl fmt::Display for GradedElement {
 
 impl Add for GradedElement {
     type Output = GradedElement;
+    /// The value is NaN if the parities differ: such a sum is not homogeneous.
     fn add(self, rhs: GradedElement) -> GradedElement {
-        assert_eq!(
-            self.parity, rhs.parity,
-            "Cannot add elements of different parity"
-        );
+        let value = if self.parity == rhs.parity {
+            self.value + rhs.value
+        } else {
+            f64::NAN
+        };
         GradedElement {
-            value: self.value + rhs.value,
+            value,
             parity: self.parity,
             label: format!("({}+{})", self.label, rhs.label),
         }
@@ -101,13 +103,15 @@ impl Add for GradedElement {
 
 impl Sub for GradedElement {
     type Output = GradedElement;
+    /// The value is NaN if the parities differ: such a sum is not homogeneous.
     fn sub(self, rhs: GradedElement) -> GradedElement {
-        assert_eq!(
-            self.parity, rhs.parity,
-            "Cannot subtract elements of different parity"
-        );
+        let value = if self.parity == rhs.parity {
+            self.value - rhs.value
+        } else {
+            f64::NAN
+        };
         GradedElement {
-            value: self.value - rhs.value,
+            value,
             parity: self.parity,
             label: format!("({}-{})", self.label, rhs.label),
         }
@@ -233,10 +237,9 @@ mod tests {
         assert!(s.contains("x"));
     }
     #[test]
-    #[should_panic]
-    fn test_graded_element_add_different_parity_panics() {
+    fn test_graded_element_add_different_parity_is_nan() {
         let a = GradedElement::even(1.0, "x");
         let b = GradedElement::odd(2.0, "θ");
-        let _ = a + b;
+        assert!((a + b).value.is_nan());
     }
 }

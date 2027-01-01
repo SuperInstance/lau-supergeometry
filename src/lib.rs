@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 #![deny(unsafe_code)]
+#![allow(clippy::needless_range_loop, clippy::manual_is_multiple_of)]
 //! # lau-supergeometry
 //!
 //! Supergeometry — the mathematical framework behind supersymmetry and graded algebra.

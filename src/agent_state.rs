@@ -151,10 +151,10 @@ mod tests {
     #[test]
     fn test_agent_state_creation() {
         let mut s = AgentState::new("agent-1");
-        s.add_bosonic("position", 3.1);
+        s.add_bosonic("position", 3.25);
         s.add_fermionic("leader", true);
         assert_eq!(s.dimension(), (1, 1));
-        assert_eq!(s.to_vector(), vec![3.1, 1.0]);
+        assert_eq!(s.to_vector(), vec![3.25, 1.0]);
     }
 
     #[test]
