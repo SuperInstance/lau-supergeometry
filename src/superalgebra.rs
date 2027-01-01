@@ -22,7 +22,7 @@ impl SuperAlgebra {
         }
     }
 
-    /// Set multiplication: basis[i] * basis[j] = value with label.
+    /// Set multiplication: basis\[i\] * basis\[j\] = value with label.
     pub fn set_product(&mut self, i: usize, j: usize, value: f64, label: &str) {
         self.mult_table.insert((i, j), (value, label.to_string()));
     }

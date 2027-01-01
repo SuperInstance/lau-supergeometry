@@ -178,8 +178,8 @@ impl SuperMatrix {
     }
 }
 
-/// Verify supertrace identity: str([A,B]) = 0 for supermatrices
-/// where [A,B] = AB - (-1)^|row||col| BA (graded commutator).
+/// Verify supertrace identity: str(\[A,B\]) = 0 for supermatrices
+/// where \[A,B\] = AB - (-1)^|row||col| BA (graded commutator).
 /// For diagonal matrices, this simplifies nicely.
 pub fn supertrace_supercommutator_vanishes(a: &SuperMatrix, b: &SuperMatrix) -> bool {
     if (a.p, a.q) != (b.p, b.q) {

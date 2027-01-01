@@ -4,7 +4,7 @@ use crate::graded::GradedElement;
 use crate::supercommutator::supercommutator;
 
 /// Super Jacobi identity check:
-/// (-1)^|a||c| [a,[b,c]] + (-1)^|b||a| [b,[c,a]] + (-1)^|c||b| [c,[a,b]] = 0
+/// (-1)^|a||c| \[a,\[b,c\]\] + (-1)^|b||a| \[b,\[c,a\]\] + (-1)^|c||b| \[c,\[a,b\]\] = 0
 pub fn super_jacobi_check(a: &GradedElement, b: &GradedElement, c: &GradedElement) -> bool {
     let bc = supercommutator(b, c);
     let a_bc = supercommutator(a, &bc);

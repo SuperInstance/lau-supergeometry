@@ -1,3 +1,4 @@
+#![doc = include_str!("../README.md")]
 #![deny(unsafe_code)]
 #![allow(clippy::needless_range_loop, clippy::manual_is_multiple_of)]
 //! # lau-supergeometry
@@ -8,10 +9,6 @@
 //! supermanifolds, superforms, Berezin integration, supervector spaces with
 //! supertrace/superdeterminant (Berezinian), and an application to agent state
 //! spaces with fermionic (exclusive) and bosonic (inclusive) degrees of freedom.
-
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeDoctests;
 
 pub mod agent_state;
 pub mod berezin;

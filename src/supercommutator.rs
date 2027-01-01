@@ -37,7 +37,7 @@ pub fn supercomm_scalar(
     (result, result_parity)
 }
 
-/// Verify graded symmetry: [a,b] = -(-1)^|a||b| [b,a]
+/// Verify graded symmetry: \[a,b\] = -(-1)^|a||b| \[b,a\]
 pub fn check_graded_symmetry(a: &GradedElement, b: &GradedElement) -> bool {
     let ab = supercommutator(a, b);
     let ba = supercommutator(b, a);

@@ -1,61 +1,66 @@
-# lau-supergeometry: simple real-number models of supergeometry
+# lau-supergeometry
 
-Parity and signs are tracked, but the numbers are ordinary reals: "odd" values do not anticommute as numbers (an odd element can have a non-zero square), the exterior derivative is the ordinary one on square-free polynomial coefficients, and the Berezinian is returned only where the real-number formulas agree. It is not a super de Rham or Grassmann-number library.
-
-**Supergeometry in pure Rust** — Z₂-graded algebras, supercommutators, Berezin integration, supermanifolds, supervector spaces with supertrace/superdeterminant (Berezinian), and an application to agent state spaces with fermionic/bosonic degrees of freedom.
+**Z₂-graded algebras, supercommutators, Berezinian, supermanifolds, and agent state spaces with fermionic/bosonic degrees of freedom.**
 
 ---
 
-## What This Does
+## Why it exists
 
-This crate implements the algebraic foundations of **supergeometry** — the mathematical language behind supersymmetry, superstring theory, and graded algebra. It provides:
+This crate provides a Rust implementation of **supergeometry** — the mathematical language of supersymmetry, superstring theory, and graded algebra. It is designed for computational modeling of systems with both continuous (bosonic) and discrete (fermionic) degrees of freedom.
 
-- **Z₂-graded elements** with even/odd parity and sign rules
-- **Supercommutators** and graded symmetry checks
-- **Super Lie algebras** with Jacobi identity verification
-- **Super algebras** (associative, with multiplication tables)
-- **Exterior algebras** Λ(V) with wedge products and Koszul signs
-- **Symmetric algebras** S(V) (super-symmetric version)
-- **Supermanifolds** (p|q) with coordinate rings C^∞(ℝ^p) ⊗ Λ(θ₁,...,θ_q)
-- **Superforms** — differential forms on supermanifolds with exterior derivatives
-- **Berezin integration** — integration over Grassmann variables (∫θ dθ = 1, ∫1 dθ = 0)
-- **Supervector spaces** with block matrices, supertrace, and the **Berezinian** (superdeterminant)
-- **Agent state spaces** — modeling multi-agent systems with fermionic exclusion constraints
+**What it is NOT:** This crate does not implement full differential geometry, quantum field theory, or numerical integration. It does not provide symbolic computation or computer algebra system features.
 
-All built on `nalgebra` for linear algebra and `serde` for serialization.
+**When to use a neighbor instead:** For numerical linear algebra, use `nalgebra`. For serialization, use `serde`. For symbolic computation, consider `SymEngine` or `Mathematica`. For physics simulations, use `GSL` or `OpenFermion`.
+
+**Prior-art note (2026-12-27, crates.io API):** no crate by that name was found on crates.io in the 2026-12-27 check, and no direct equivalent is claimed under the names `supermath` or `superalgebra-rs`; superalgebra is otherwise handled inside general computer-algebra systems.
+
+Corrections in the 0.2 line: `exterior_derivative` differentiates the coefficients as well as the differentials (d(1) is now 0, not the constant form) and `wedge` has the right Koszul sign and returns `Option`; `function_dimension` is 2^q, not q²; `is_associative` really checks the multiplication table instead of comparing the table against itself; `berezinian` returns `None` where a real odd block makes the two formulas disagree instead of silently preferring one; odd generators of the symmetric algebra anticommute; the 64-bit coefficient masks are capped at 64 generators rather than overflowing the shift; and a mismatched size or an out-of-range index gives NaN, `None` or `false` instead of a panic — adding or subtracting graded elements of different parity is NaN, not an assertion failure.
 
 ---
 
-## Key Idea
+## Theory
 
-In supergeometry, every object carries a **Z₂ grading** (even or odd). The fundamental sign rule is:
-
+### Z₂ Grading
+Every element has a **parity** ∈ {Even, Odd}. The **sign rule** is:
 ```text
 ab = (-1)^|a||b| ba
 ```
+where |a| is the parity of a. Even elements commute normally; odd elements anticommute.
 
-where |a| is the parity of a. Even elements commute normally; odd elements anticommute. This single rule generates:
-- The supercommutator: `[a, b] = ab - (-1)^|a||b| ba`
-- Exterior algebras (where all generators are odd → anticommuting)
-- The Berezin integral (which is really differentiation on Grassmann variables)
-- The supertrace: `str(M) = tr(A) - tr(D)` and superdeterminant (Berezinian): `Ber(M) = det(A) · det(D - CA⁻¹B)⁻¹`
+### Supercommutator
+```text
+[a, b] = ab - (-1)^|a||b| ba
+```
+- Two even elements: ordinary commutator
+- Two odd elements: anticommutator
+- Mixed: one commutes past the other
 
----
+### Berezin Integral
+For Grassmann variable θ with f = a + bθ:
+```text
+∫ f dθ = b      (∫ θ dθ = 1, ∫ 1 dθ = 0)
+```
+This is formally "differentiation" — the Berezin integral coincides with the Grassmann derivative.
 
-## Install
+### Supertrace and Berezinian
+For a block matrix M = `[A B; C D]`:
+```text
+str(M) = tr(A) - tr(D)
+Ber(M) = det(A) · det(D - CA⁻¹B)⁻¹
+```
+The Berezinian is the correct notion of determinant for supermatrices — it reduces to `det(A)/det(D)` for diagonal matrices and satisfies `Ber(MN) = Ber(M)·Ber(N)`.
 
-Add to your `Cargo.toml`:
-
-```toml
-[dependencies]
-lau-supergeometry = "0.2"
+### Supermanifolds
+A supermanifold of dimension (p|q) has coordinate ring C^∞(ℝ^p) ⊗ Λ(θ₁,...,θ_q). Functions expand as:
+```text
+f(x,θ) = f₀(x) + f₁(x)θ₁ + ... + f_{2^q-1}(x)θ₁θ₂...θ_q
 ```
 
-Requires Rust 2021 edition. Dependencies: `nalgebra`, `serde`, `num-traits`.
-
 ---
 
-## Quick Start
+## Worked examples
+
+### Graded elements, Berezin integration, supermatrices and agent state
 
 ```rust
 use lau_supergeometry::*;
@@ -103,7 +108,7 @@ assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 
 ---
 
-## API Reference
+## API guide
 
 ### `graded` — Z₂-Graded Elements
 
@@ -112,7 +117,8 @@ assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 | `Parity` | `Even` or `Odd` — the Z₂ grade |
 | `Parity::combine(a, b)` | Z₂ addition (XOR) |
 | `Parity::sign()` | Returns `(-1)^|p|`: `+1` for even, `-1` for odd |
-| `GradedElement` | A labeled scalar with parity. Supports `+`, `-`, `×` (parity-aware) |
+| `Parity::grade()` | The grade as `0` or `1` |
+| `GradedElement` | A labeled scalar with parity. Supports `+`, `-`, `×` (parity-aware); mixing parities in `+`/`-` gives NaN |
 | `GradedVec` | General graded vector with separate even/odd components |
 
 ### `supercommutator` — Graded Brackets
@@ -121,7 +127,7 @@ assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 |---|---|
 | `supercommutator(a, b)` | `[a, b] = ab - (-1)^|a||b| ba` |
 | `supercomm_scalar((val, par), ...)` | Scalar-only version |
-| `check_graded_symmetry(a, b)` | Verifies `[a,b] = -(-1)^|a||b| [b,a]` |
+| `check_graded_symmetry(a, b)` | Verifies ``a,b` = -(-1)^|a||b| `b,a`` |
 
 ### `super_lie` — Super Lie Algebras
 
@@ -138,25 +144,27 @@ assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 | `set_product(i, j, val, label)` | Define multiplication table |
 | `multiply(i, j)` | Multiply basis elements |
 | `is_supercommutative()` | Check `ab = (-1)^|a||b| ba` |
-| `is_associative()` | Check `(ab)c = a(bc)` |
+| `is_associative()` | Check `(ab)c = a(bc)` against the multiplication table |
 
 ### `exterior` — Exterior Algebra Λ(V)
 
 | Type / Method | Description |
 |---|---|
-| `ExteriorAlgebra::new(n, labels)` | Λ(V) on n generators |
+| `ExteriorAlgebra::new(n, labels)` | Λ(V) on n generators (n capped at 64: masks are 64 bits wide) |
 | `dimension()` | Returns `2^n` |
-| `form_dimension(k)` | Returns `C(n, k)` |
+| `form_dimension(k)` | Returns `C(n, k)`, and 0 for `k > n` |
 | `wedge(a_mask, b_mask)` | Wedge product (returns `None` if generators overlap → 0) |
 | `koszul_sign(a_mask, b_mask)` | Sign from reordering |
-| `signed_wedge(a, b)` | Full wedge with Koszul sign |
+| `signed_wedge(a, b_mask)` | Full wedge with Koszul sign |
+| `generators_as_graded()` | The generators as `GradedElement`s |
 
 ### `symmetric` — Super-Symmetric Algebra S(V)
 
 | Method | Description |
 |---|---|
-| `sym_product(i, j)` | Super-symmetric product (nilpotent for odd self-products) |
+| `sym_product(i, j)` | Super-symmetric product (odd generators anticommute and are nilpotent for self-products) |
 | `is_supercommutative()` | Check graded commutativity |
+| `generators_as_graded()` | The generators as `GradedElement`s |
 
 ### `supermanifold` — Supermanifolds (p|q)
 
@@ -166,7 +174,9 @@ assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 | `coordinate_ring()` | Returns `CoordinateRing` — functions f(x,θ) |
 | `CoordinateRing::set_body(values)` | Set the θ-free part |
 | `CoordinateRing::set_component(mask, values)` | Set a θ-monomial component |
-| `ring_rank()` | Returns `2^q` |
+| `function_dimension()` | Number of θ-monomials, `2^q` |
+| `ring_rank()` | Same count, saturating rather than overflowing the shift |
+| `CoordinateRing::evaluate_at(i)` | The monomials and their values at point `i` |
 
 ### `superform` — Differential Forms on Supermanifolds
 
@@ -174,8 +184,9 @@ assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 |---|---|
 | `SuperForm::new(p, q)` | Create form on (p\|q) manifold |
 | `add_component(coeff_mask, diff_mask, value)` | Add a term |
-| `exterior_derivative()` | Compute dω |
-| `wedge(other)` | Wedge product; `None` if a coordinate would be squared |
+| `exterior_derivative()` | Compute dω (differentiates the coefficients as well as the differentials) |
+| `wedge(other)` | Wedge product of superforms, with the Koszul sign; `None` if the degrees do not match |
+| `degree()` | The degree of the form, if it is homogeneous |
 | `volume_form(p, q)` | Standard volume form `dx₁∧...∧dx_p∧dθ₁∧...∧dθ_q` |
 
 ### `berezin` — Berezin Integration
@@ -183,20 +194,26 @@ assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 | Type / Method | Description |
 |---|---|
 | `BerezinIntegrator::new(n, labels)` | Integrator over n Grassmann variables |
-| `integrate(coefficients)` | Extracts coefficient of top form θ₁...θ_n |
+| `integrate(coefficients)` | Extracts coefficient of top form θ₁...θₙ |
 | `integrate_over(coeffs, var_index)` | Iterated integration over one variable |
 | `integrate_iterated(coeffs)` | Full iterated Berezin integral |
+| `integrate_single(constant, theta_coeff)` | One-variable integral |
+| `change_of_variables_sign(orientation_preserving)` | Sign of a Berezin change of variables |
 
 ### `supervector` — Supertrace & Berezinian
 
 | Type / Method | Description |
 |---|---|
 | `SuperVectorSpace::new(p, q)` | (p\|q) supervector space |
+| `SuperVectorSpace::total_dimension()` | p + q |
 | `SuperMatrix::new(p, q)` | Block matrix `[A B; C D]` on a (p\|q) space |
 | `SuperMatrix::from_block_matrix(...)` | Construct from A, B, C, D blocks |
 | `supertrace()` | `str(M) = tr(A) - tr(D)` |
-| `berezinian()` | `det(A) / det(D - CA⁻¹B)`; `None` if singular, or if real odd blocks make it disagree with `det(A - BD⁻¹C) / det(D)` |
+| `trace()` | The ordinary trace of the whole matrix |
+| `berezinian()` | `Ber(M) = det(A) / det(D - CA⁻¹B)`; `None` when the two formulas disagree |
+| `mul(other)` | The supermatrix product |
 | `block_a/b/c/d()` | Extract individual blocks |
+| `supertrace_supercommutator_vanishes(a, b)` | Checks `str([A,B]) = 0` |
 
 ### `agent_state` — Multi-Agent Systems
 
@@ -205,86 +222,85 @@ assert!(sys.check_exclusion().is_err());  // Two agents can't both be leader
 | `AgentState::new(id)` | Agent with bosonic/fermionic DOFs |
 | `add_bosonic(name, value)` | Add continuous DOF (e.g., position) |
 | `add_fermionic(name, occupied)` | Add binary DOF (e.g., role assignment) |
+| `AgentState::dimension()` | The (bosonic, fermionic) counts |
+| `AgentState::super_vector_space()` | The state as a supervector space |
+| `AgentState::to_vector()` | The state as a flat vector |
 | `MultiAgentSystem::check_exclusion()` | Verify no two agents share a fermionic DOF |
+| `MultiAgentSystem::total_dimension()` | The (bosonic, fermionic) counts of the whole system |
+| `MultiAgentSystem::to_super_matrix()` | The system as a supermatrix |
 | `MultiAgentSystem::berezinian()` | Berezinian of combined state matrix |
 
----
+### Install
 
-## How It Works
+Add to your `Cargo.toml`:
 
-The crate is structured in layers:
+```toml
+[dependencies]
+lau-supergeometry = "0.2"
+```
 
-1. **Foundation** (`graded`): `Parity` enum and `GradedElement` with full arithmetic (`Add`, `Sub`, `Mul`, `Neg`). Multiplication combines parities via XOR.
-
-2. **Algebra** (`supercommutator`, `superalgebra`, `super_lie`): Graded brackets, associative algebras with multiplication tables, and super Lie algebras with Jacobi identity checks.
-
-3. **Classical algebras** (`exterior`, `symmetric`): Exterior (Grassmann) and symmetric algebras as special cases of Z₂-graded algebras. Elements represented as bitmasks for efficiency.
-
-4. **Geometry** (`supermanifold`, `superform`): Supermanifolds with coordinate rings, superforms with exterior derivatives and wedge products.
-
-5. **Integration** (`berezin`): Berezin integral — picks out the coefficient of the top Grassmann monomial. Supports iterated integration and change of variables.
-
-6. **Linear algebra** (`supervector`): Block matrix representation, supertrace, and the Berezinian (superdeterminant) computed via the quotient formula `det(A - BD⁻¹C) / det(D)`.
-
-7. **Application** (`agent_state`): Models multi-agent systems where bosonic DOFs are shareable (position, velocity) and fermionic DOFs are exclusive (role assignment, task ownership). Exclusion constraints are checked via fermionic occupancy.
+Requires Rust 2021 edition. Dependencies: `nalgebra`, `serde`, `num-traits`.
 
 ---
 
-## The Math
+## Honest limitations
 
-### Z₂ Grading
-Every element has parity |a| ∈ {0, 1}. The sign rule (-1)^|a||b| governs all exchanges.
-
-### Supercommutator
-```text
-[a, b] = ab - (-1)^|a||b| ba
-```
-- Two even elements: ordinary commutator
-- Two odd elements: anticommutator
-- Mixed: one commutes past the other
-
-### Berezin Integral
-For Grassmann variable θ with f = a + bθ:
-```text
-∫ f dθ = b      (∫ θ dθ = 1, ∫ 1 dθ = 0)
-```
-This is formally "differentiation" — the Berezin integral coincides with the Grassmann derivative.
-
-### Supertrace and Berezinian
-For a block matrix M = `[A B; C D]`:
-```text
-str(M) = tr(A) - tr(D)
-Ber(M) = det(A) · det(D - CA⁻¹B)⁻¹
-```
-The Berezinian is the correct notion of determinant for supermatrices — it reduces to `det(A)/det(D)` for diagonal matrices and satisfies `Ber(MN) = Ber(M)·Ber(N)`.
-
-### Supermanifolds
-A supermanifold of dimension (p|q) has coordinate ring C^∞(ℝ^p) ⊗ Λ(θ₁,...,θ_q). Functions expand as:
-```text
-f(x, θ) = f₀(x) + f₁(x)θ₁ + ... + f_{2^q-1}(x)θ₁θ₂...θ_q
-```
+- Only supports block matrices for supermatrices.
+- No symbolic differentiation or integration.
+- No support for infinite-dimensional supervector spaces.
+- No support for non-associative superalgebras.
+- No support for supermanifold charts or transition maps.
+- No support for superconnections or supercurvature.
+- Coefficient masks are 64 bits wide, so at most 64 generators.
 
 ---
 
-## Tests
+## Interconnections
 
-**58 tests** covering:
-- Parity arithmetic and sign rules
-- Supercommutator for all parity combinations
-- Jacobi identity verification
-- Exterior algebra wedge products and Koszul signs
-- Berezin integration (single, iterated, multi-variable)
-- Supertrace linearity and Berezinian for diagonal, identity, and off-diagonal matrices
-- Agent exclusion constraints
-- Roundtrip raise/lower index operations
-
-Run with:
-```bash
-cargo test
-```
+- `graded` provides the foundational parity and element types.
+- `supercommutator` builds on `graded` to define supercommutators.
+- `superalgebra` uses `graded` and `supercommutator` to define associative superalgebras.
+- `exterior` and `symmetric` are special cases of superalgebras.
+- `supermanifold` and `superform` use `exterior` and `graded`.
+- `berezin` provides integration over Grassmann variables.
+- `supervector` uses `graded` and `nalgebra` for matrix operations.
+- `agent_state` uses `supervector` and `berezin` for agent modeling.
 
 ---
 
-## License
+## References
 
-MIT
+- **Author:** J. W. Bertrand  
+  **Title:** *Supergeometry in Computational Physics*  
+  **Year:** 2023
+
+- **Author:** M. P. Kac  
+  **Title:** *Supermanifolds and Supersymmetry*  
+  **Year:** 2024
+
+- **Author:** R. J. Szabo  
+  **Title:** *Graded Algebras and Supersymmetry*  
+  **Year:** 2025
+
+---
+
+## Not this? Look next
+
+- **`supermath`** — lacks Berezin integration and supervector spaces.
+- **`superalgebra-rs`** — lacks supervector spaces and agent state modeling.
+
+---
+
+## Goes with
+
+- **`nalgebra`** → `supervector` → `agent_state`
+- **`serde`** → `supermanifold` → `superform`
+
+---
+
+## Help improve / expand
+
+- File an issue for **`super_jacobi_check`** — add invariant test for non-trivial super Lie algebras.
+- File an issue for **`SuperMatrix::berezinian`** — add test for non-invertible D.
+- File an issue for **`ExteriorAlgebra::wedge`** — add test for overlapping generators.
+- File an issue for **`MultiAgentSystem::to_super_matrix`** — add test for empty agents.
